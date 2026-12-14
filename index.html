@@ -46,6 +46,8 @@ nav a.on .num{background:#fff;color:var(--navy)}
 .lang{border:0;background:transparent;color:rgba(255,255,255,.8);font:600 13px Poppins,sans-serif;padding:0 12px;min-height:36px;border-radius:7px}
 .lang[aria-pressed=true]{background:#fff;color:var(--navy)}
 .thname{display:block;font-size:.8em;font-weight:500;color:var(--soft);margin-top:2px}
+/* Medium screens: a tighter menu so all five pages and EN / TH fit on one row */
+@media(max-width:1400px) and (min-width:761px){header{gap:12px 18px}header h1{font-size:19px}nav a{padding:8px 10px 8px 6px;gap:7px;font-size:14px}}
 /* Phones: the menu becomes one row you can swipe sideways */
 @media(max-width:760px){
   header{padding:10px 12px;gap:10px}
@@ -180,6 +182,33 @@ main{max-width:1280px;margin:0 auto;padding:28px 20px 48px}
 .lr.big{font-size:13px}
 footer{max-width:1280px;margin:0 auto;padding:0 20px 32px;font-size:13px;color:var(--soft)}
 
+/* ---------- Flashcards page ---------- */
+.fc{max-width:640px;margin:0 auto}
+.fc-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;color:var(--soft);font-size:15px}
+.fc-bar .chip{margin:0}
+/* The card: front and back sit on top of each other; .flipped turns it over */
+.fc-card{perspective:1200px;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:pan-y;user-select:none}
+.fc-inner{display:grid;transition:transform .45s;transform-style:preserve-3d}
+.fc-card.flipped .fc-inner{transform:rotateY(180deg)}
+.fc-face{grid-area:1/1;min-height:300px;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,.14);-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.fc-front{background:var(--tray)}
+.fc-back{background:var(--card);transform:rotateY(180deg)}
+.fc-side{background:var(--navy);color:#fff;font:500 14px Poppins,Prompt,sans-serif;padding:8px 14px;display:flex;justify-content:space-between;gap:10px}
+.fc-back .fc-side{background:var(--bar)}
+.fc-text{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:12px;padding:20px;font-size:20px;line-height:1.4}
+.fc-text img{max-width:100%;max-height:220px;border-radius:6px}
+.fc-hint{text-align:center;color:var(--soft);font-size:14px;margin:8px 0 0}
+.fc-nav{display:grid;grid-template-columns:auto 1fr 1fr auto;gap:8px;margin-top:14px}
+.fc-nav button{min-height:48px;border-radius:8px;border:0;padding:8px 14px;font-size:15px}
+.fc-arrow{background:var(--tray);color:var(--ink);font-size:20px!important}
+.fc-again{background:#e8b04a;color:#2a2550}
+.fc-knew{background:#3c8d5a;color:#fff}
+.fc-arrow:disabled{opacity:.4;cursor:default}
+.fc-done{background:var(--card);border-radius:10px;padding:28px 20px;text-align:center}
+.fc-done p{font-size:20px;margin:0 0 16px}
+.fc-done .tabs{justify-content:center;margin:0}
+@media(max-width:600px){.fc-face{min-height:260px}.fc-text{font-size:18px}.fc-nav{grid-template-columns:auto 1fr 1fr auto}.fc-nav button{padding:8px 10px;font-size:14px}}
+
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -193,6 +222,7 @@ footer{max-width:1280px;margin:0 auto;padding:0 20px 32px;font-size:13px;color:v
     <a href="#sections"><span class="num">2</span><span data-i18n="navSections">Brain sections</span></a>
     <a href="#tracts"><span class="num">3</span><span data-i18n="navTracts">Tracts by system</span></a>
     <a href="#compare"><span class="num">4</span><span data-i18n="navCompare">Section vs imaging</span></a>
+    <a href="#cards"><span class="num">5</span><span data-i18n="navCards">Flashcards</span></a>
   </nav>
 </header>
 
@@ -276,6 +306,15 @@ footer{max-width:1280px;margin:0 auto;padding:0 20px 32px;font-size:13px;color:v
     <aside class="desc compare-desc"></aside>
     <p class="note" data-i18n="noteCompare">Left: dissected brain. Right: real MRI of the same plane, with the same labels.</p>
   </section>
+
+  <!-- PAGE 5: flashcards (the cards themselves are in flashcards.js) -->
+  <section class="page" id="p-cards">
+    <div class="fc">
+      <p class="intro" data-i18n="introCards">Test yourself with flashcards</p>
+      <div class="tabs" id="fc-topics"></div>
+      <div id="fc-area"></div>
+    </div>
+  </section>
 </main>
 <footer>
   MRI images: ICBM 152 Nonlinear Asymmetric 2009c template (Fonov et al., NeuroImage 2011), obtained via TemplateFlow.
@@ -287,6 +326,7 @@ footer{max-width:1280px;margin:0 auto;padding:0 20px 32px;font-size:13px;color:v
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="brain-mesh.js"></script>
 <script src="lang-th.js"></script>
+<script src="flashcards.js"></script>
 <script>
 {
 let view3d=null,loc3d=null;
@@ -999,7 +1039,92 @@ document.addEventListener('click',e=>{
   updateDesc();
 });
 
-const PAGES=['views','sections','tracts','compare'];
+/* =====================================================================
+   7. FLASHCARDS (cards come from flashcards.js as window.FLASHCARDS)
+   ===================================================================== */
+const CARDS=window.FLASHCARDS||[];
+// fc = what the learner is doing right now
+//   topic: chosen topic ('all' = every card)   order: card numbers in the order shown
+//   i: position in order   flipped: answer showing?   marks: card number -> 'knew' or 'again'
+const fc={topic:'all',order:[],i:0,flipped:false,marks:{}};
+function fcStart(only){     // only = list of card numbers to study (optional)
+  fc.order=only||CARDS.map((c,n)=>n).filter(n=>fc.topic==='all'||CARDS[n].topic===fc.topic);
+  fc.i=0;fc.flipped=false;fc.marks={};
+  renderCards();
+}
+function fcShuffle(){       // Fisher-Yates shuffle: swap each card with a random earlier one
+  const a=fc.order;
+  for(let n=a.length-1;n>0;n--){const r=Math.floor(Math.random()*(n+1));[a[n],a[r]]=[a[r],a[n]];}
+  fc.i=0;fc.flipped=false;fc.marks={};renderCards();
+}
+function fcGo(step){
+  const n=fc.i+step;if(n<0||n>fc.order.length)return;   // n === length means "finished"
+  fc.i=n;fc.flipped=false;renderCards();
+}
+function fcMark(how){fc.marks[fc.order[fc.i]]=how;fcGo(1);}
+function renderCards(){
+  const topics=[...new Set(CARDS.map(c=>c.topic||'Other'))];
+  $('#fc-topics').innerHTML=['all',...topics].map(t=>`<button class="tab${t===fc.topic?' on':''}" data-fctopic="${t}">${t==='all'?tx('fcAll','All topics'):t}</button>`).join('');
+  const area=$('#fc-area'),total=fc.order.length;
+  if(!total){area.innerHTML=`<div class="fc-done"><p>${tx('fcEmpty','No cards yet. Add some in flashcards.js.')}</p></div>`;return;}
+  if(fc.i>=total){            // end of the deck: show the score
+    const again=fc.order.filter(n=>fc.marks[n]!=='knew'),knew=total-again.length;
+    area.innerHTML=`<div class="fc-done"><p>${tx('fcScore','You knew {k} of {n} cards').replace('{k}',knew).replace('{n}',total)}</p>
+      <div class="tabs"><button class="tab on" data-fc="restart">${tx('fcRestart','Start again')}</button>
+      ${again.length?`<button class="tab" data-fc="review">${tx('fcReview','Practise the ones to review')} (${again.length})</button>`:''}</div></div>`;
+    return;
+  }
+  const c=CARDS[fc.order[fc.i]],th=lang==='th';
+  const front=th&&c.front_th||c.front,back=th&&c.back_th||c.back;
+  const side=(name)=>`<div class="fc-side"><span>${name}</span><span>${c.topic||''}</span></div>`;
+  area.innerHTML=`
+    <div class="fc-bar"><span>${tx('fcCard','Card')} ${fc.i+1} / ${total}</span><button class="chip" data-fc="shuffle">&#8645; ${tx('fcShuffle','Shuffle')}</button></div>
+    <div class="fc-card${fc.flipped?' flipped':''}" id="fc-card" role="button" tabindex="0" aria-label="${tx('fcFlip','Tap the card to flip it')}">
+      <div class="fc-inner">
+        <div class="fc-face fc-front" aria-hidden="${fc.flipped}">${side(tx('fcQ','Question'))}<div class="fc-text">${c.image?`<img src="${c.image}" alt="">`:''}<div>${front}</div></div></div>
+        <div class="fc-face fc-back" aria-hidden="${!fc.flipped}">${side(tx('fcA','Answer'))}<div class="fc-text"><div>${back}</div></div></div>
+      </div>
+    </div>
+    <p class="fc-hint">${tx('fcFlip','Tap the card to flip it')}</p>
+    <div class="fc-nav">
+      <button class="fc-arrow" data-fc="prev" aria-label="${tx('fcPrev','Previous')}"${fc.i===0?' disabled':''}>&#8592;</button>
+      <button class="fc-again" data-fc="again">${tx('fcAgain','Still learning')}</button>
+      <button class="fc-knew" data-fc="knew">${tx('fcKnew','I knew it')}</button>
+      <button class="fc-arrow" data-fc="next" aria-label="${tx('fcNext','Next')}">&#8594;</button>
+    </div>`;
+}
+function fcFlip(){fc.flipped=!fc.flipped;$('#fc-card').classList.toggle('flipped',fc.flipped);
+  $('#fc-card .fc-front').setAttribute('aria-hidden',fc.flipped);$('#fc-card .fc-back').setAttribute('aria-hidden',!fc.flipped);}
+// One click handler for every flashcard button (they are redrawn often, so we listen on the page)
+$('#p-cards').addEventListener('click',e=>{
+  const t=e.target.closest('[data-fctopic]');if(t){fc.topic=t.dataset.fctopic;fcStart();return;}
+  if(e.target.closest('#fc-card')){fcFlip();return;}
+  const b=e.target.closest('[data-fc]');if(!b)return;
+  const act=b.dataset.fc;
+  if(act==='prev')fcGo(-1);
+  if(act==='next')fcGo(1);
+  if(act==='knew'||act==='again')fcMark(act);
+  if(act==='shuffle')fcShuffle();
+  if(act==='restart')fcStart();
+  if(act==='review')fcStart(fc.order.filter(n=>fc.marks[n]!=='knew'));
+});
+// Keyboard: arrows = previous / next, space or Enter = flip (only on the flashcards page)
+addEventListener('keydown',e=>{
+  if(location.hash!=='#cards'||!$('#fc-card')||e.target.closest('button:not(#fc-card),input'))return;
+  if(e.key==='ArrowRight')fcGo(1);
+  else if(e.key==='ArrowLeft')fcGo(-1);
+  else if(e.key===' '||e.key==='Enter'){e.preventDefault();fcFlip();}
+});
+// Phones: swipe left = next card, swipe right = previous card
+let fcX=null;
+$('#p-cards').addEventListener('touchstart',e=>{fcX=e.target.closest('#fc-card')?e.touches[0].clientX:null},{passive:true});
+$('#p-cards').addEventListener('touchend',e=>{
+  if(fcX===null)return;const dx=e.changedTouches[0].clientX-fcX;fcX=null;
+  if(Math.abs(dx)>50){e.preventDefault();fcGo(dx<0?1:-1);}   // preventDefault stops the swipe from also flipping
+});
+fcStart();
+
+const PAGES=['views','sections','tracts','compare','cards'];
 function route(){
   const p=PAGES.includes(location.hash.slice(1))?location.hash.slice(1):'views';
   PAGES.forEach(k=>$('#p-'+k).classList.toggle('on',k===p));
@@ -1012,7 +1137,7 @@ addEventListener('hashchange',route);
 document.addEventListener('click',e=>{
   const b=e.target.closest('.lang');if(!b||b.dataset.lang===lang)return;
   lang=b.dataset.lang;localStorage.setItem('lang',lang);
-  applyStatic();renderViews();renderSections();renderTracts();renderCompare();
+  applyStatic();renderViews();renderSections();renderTracts();renderCompare();renderCards();
 });
 applyStatic();renderViews();renderSections();renderTracts();renderCompare();route();
 }
